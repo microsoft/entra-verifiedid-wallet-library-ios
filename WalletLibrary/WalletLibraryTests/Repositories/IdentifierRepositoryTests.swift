@@ -8,7 +8,7 @@ import XCTest
 
 class IdentifierRepositoryTests: XCTestCase
 {
-    func testDefaultHolder_UsesP384AndReloadsTheSameSigningKey() throws
+    func testDefaultHolder_UsesP256AndReloadsTheSameSigningKey() throws
     {
         let secretStore = SecretStoreMock()
         let configuration = VCSDKConfigurationMock(accessGroupIdentifier: "testAccessGroup")
@@ -20,20 +20,20 @@ class IdentifierRepositoryTests: XCTestCase
                                                    expectedErrorToThrowForDeleting: nil)
         let repository = IdentifierRepository(logger: WalletLibraryLogger(), builder: builder, storage: storage)
         let created = try XCTUnwrap(repository.getMainHolderIdentifier() as? KeychainIdentifier)
-        XCTAssertEqual(created.algorithm, "ES384")
+        XCTAssertEqual(created.algorithm, "ES256")
         XCTAssertEqual(created.method, "did:jwk")
         XCTAssertEqual(created.keyReference, "0")
         XCTAssertTrue(created.id.hasPrefix("did:jwk:"))
 
         let data = try XCTUnwrap(Data(base64URLEncoded: String(created.id.dropFirst(8))))
         let jwk = try JSONDecoder().decode(JWK.self, from: data)
-        XCTAssertEqual(jwk.curve, "P-384")
-        XCTAssertEqual(jwk.x?.count, 48)
-        XCTAssertEqual(jwk.y?.count, 48)
+        XCTAssertEqual(jwk.curve, "P-256")
+        XCTAssertEqual(jwk.x?.count, 32)
+        XCTAssertEqual(jwk.y?.count, 32)
 
         let stored = try Mapper().map(created)
         let storedKeyId = try XCTUnwrap(stored.keyId)
-        XCTAssertEqual(secretStore.memoryStore[storedKeyId]?.count, 48)
+        XCTAssertEqual(secretStore.memoryStore[storedKeyId]?.count, 32)
         let reloadedStorage = MockHolderIdentifierStorage(expectedErrorToThrowForFetching: nil,
                                                            expectedErrorToThrowForStoring: nil,
                                                            expectedHolderIdentifierProperties: [stored],
@@ -45,7 +45,7 @@ class IdentifierRepositoryTests: XCTestCase
                                                        builder: reloadedBuilder, storage: reloadedStorage)
         let reloaded = try XCTUnwrap(reloadedRepository.getMainHolderIdentifier() as? KeychainIdentifier)
         XCTAssertEqual(reloaded.id, created.id)
-        XCTAssertEqual(reloaded.algorithm, "ES384")
+        XCTAssertEqual(reloaded.algorithm, "ES256")
         XCTAssertEqual(secretStore.memoryStore.count, 1)
 
         let cryptoOperations = CryptoOperations()
@@ -54,10 +54,10 @@ class IdentifierRepositoryTests: XCTestCase
         for holder in [created, reloaded]
         {
             let exportedKey = try holder.getPublicKey()
-            XCTAssertEqual(exportedKey.curve, "P-384")
-            XCTAssertEqual(exportedKey.algorithm, "ES384")
+            XCTAssertEqual(exportedKey.curve, "P-256")
+            XCTAssertEqual(exportedKey.algorithm, "ES256")
             let signature = try holder.sign(message: message)
-            XCTAssertEqual(signature.count, 96)
+            XCTAssertEqual(signature.count, 64)
             XCTAssertTrue(try cryptoOperations.verify(signature: signature, forMessage: message, usingPublicKey: publicKey))
         }
     }

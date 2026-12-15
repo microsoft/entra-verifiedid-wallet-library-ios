@@ -52,7 +52,7 @@ class IdentifierRepository: HolderIdentifierRepository
                                                                    id: nil,
                                                                    keyId: nil,
                                                                    keyReference: "0",
-                                                                   algorithm: "ES384")
+                                                                   algorithm: "ES256")
             try storeNewIdentifier(identifier: mainIdentifier)
             logger.logInfo(message: "New HolderIdentifier created")
             
