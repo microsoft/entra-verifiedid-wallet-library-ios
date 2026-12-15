@@ -89,12 +89,7 @@ struct ES256: Signing {
             }
             
             let privateKey = try CryptoKit.P256.Signing.PrivateKey(rawRepresentation: rawKey)
-            let rawPublicKey = privateKey.publicKey.rawRepresentation
-            
-            // The first byte is 0x04 for uncompressed point format (indicating x and y follow)
-            let x = rawPublicKey[1..<33] // 32 bytes for x
-            let y = rawPublicKey[33..<65] // 32 bytes for y
-            publicKey = ES256PublicKey(x: x, y: y)
+            publicKey = ES256PublicKey(uncompressedPublicKey: privateKey.publicKey.rawRepresentation)
         }
         
         guard let publicKey = publicKey else

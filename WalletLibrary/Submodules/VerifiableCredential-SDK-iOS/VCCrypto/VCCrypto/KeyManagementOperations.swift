@@ -19,8 +19,11 @@ struct KeyManagementOperations: KeyManagementOperating {
         self.sdkConfiguration = sdkConfiguration
     }
     
-    func generateKey() throws -> VCCryptoSecret {
+    func generateKey(algorithm: String) throws -> VCCryptoSecret {
         let accessGroup = sdkConfiguration.accessGroupIdentifier
+        if try itemTypeCode(for: algorithm) == P384PrivateKeySecret.itemTypeCode {
+            return try P384PrivateKeySecret(withStore: secretStore, inAccessGroup: accessGroup)
+        }
         let key = try Random32BytesSecret(withStore: secretStore, inAccessGroup: accessGroup)
         return key
     }
@@ -28,6 +31,14 @@ struct KeyManagementOperations: KeyManagementOperating {
     func retrieveKeyFromStorage(withId id: UUID) -> VCCryptoSecret {
         let accessGroup = sdkConfiguration.accessGroupIdentifier
         return Random32BytesSecret(withStore: secretStore, andId: id, inAccessGroup: accessGroup)
+    }
+
+    func retrieveKeyFromStorage(withId id: UUID, algorithm: String) throws -> VCCryptoSecret {
+        if try itemTypeCode(for: algorithm) == P384PrivateKeySecret.itemTypeCode {
+            return P384PrivateKeySecret(withStore: secretStore, andId: id,
+                                        inAccessGroup: sdkConfiguration.accessGroupIdentifier)
+        }
+        return retrieveKeyFromStorage(withId: id)
     }
     
     func save(key: Data, withId id: UUID) throws {
@@ -46,9 +57,9 @@ struct KeyManagementOperations: KeyManagementOperating {
                                    value: &data)
     }
 
-    func deleteKey(withId id: UUID) throws {
+    func deleteKey(withId id: UUID, algorithm: String) throws {
 
-        let itemTypeCode = Random32BytesSecret.itemTypeCode
+        let itemTypeCode = try itemTypeCode(for: algorithm)
         let accessGroup = sdkConfiguration.accessGroupIdentifier
         do {
             let _ = try secretStore.getSecret(id: id,
@@ -63,11 +74,23 @@ struct KeyManagementOperations: KeyManagementOperating {
         }
     }
 
-    func getKey(withId id: UUID) throws -> Data {
+    func getKey(withId id: UUID, algorithm: String) throws -> Data {
 
         return try secretStore.getSecret(id: id,
-                                         itemTypeCode: Random32BytesSecret.itemTypeCode,
+                                         itemTypeCode: itemTypeCode(for: algorithm),
                                          accessGroup: sdkConfiguration.accessGroupIdentifier)
 
+    }
+
+    private func itemTypeCode(for algorithm: String) throws -> String {
+        switch algorithm.uppercased() {
+        case "ES384", SupportedCurve.P384.rawValue:
+            return P384PrivateKeySecret.itemTypeCode
+        case "ES256", SupportedCurve.P256.rawValue,
+             SupportedCurve.ES256K.rawValue, SupportedCurve.SECP256K.rawValue:
+            return Random32BytesSecret.itemTypeCode
+        default:
+            throw CryptoOperationsError.signingAlgorithmNotSupported(algorithm)
+        }
     }
 }

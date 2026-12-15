@@ -21,7 +21,7 @@ struct MockKeyManagementOperations: KeyManagementOperating {
         self.keyManagementOperations = KeyManagementOperations(secretStore: secretStore, sdkConfiguration: VCSDKConfiguration.sharedInstance)
     }
     
-    func generateKey() throws -> VCCryptoSecret {
+    func generateKey(algorithm: String) throws -> VCCryptoSecret {
         
         if let error = expectedGenerateKeyError
         {
@@ -29,11 +29,15 @@ struct MockKeyManagementOperations: KeyManagementOperating {
         }
         
         MockKeyManagementOperations.generateKeyCallCount += 1
-        return try self.keyManagementOperations.generateKey()
+        return try self.keyManagementOperations.generateKey(algorithm: algorithm)
     }
     
     func retrieveKeyFromStorage(withId id: UUID) -> VCCryptoSecret {
         return KeyId(id: id)
+    }
+
+    func retrieveKeyFromStorage(withId id: UUID, algorithm: String) throws -> VCCryptoSecret {
+        return try keyManagementOperations.retrieveKeyFromStorage(withId: id, algorithm: algorithm)
     }
 
     public func save(key: Data, withId id: UUID) throws {
@@ -49,7 +53,7 @@ struct MockKeyManagementOperations: KeyManagementOperating {
                                    value: &data)
     }
 
-    public func deleteKey(withId id: UUID) throws {
+    public func deleteKey(withId id: UUID, algorithm: String) throws {
 
         let itemTypeCode = Self.itemTypeCode
         let accessGroup = Self.accessGroupIdentifier
@@ -66,7 +70,7 @@ struct MockKeyManagementOperations: KeyManagementOperating {
         }
     }
 
-    public func getKey(withId id: UUID) throws -> Data {
+    public func getKey(withId id: UUID, algorithm: String) throws -> Data {
 
         return try secretStore.getSecret(id: id,
                                          itemTypeCode: Self.itemTypeCode,

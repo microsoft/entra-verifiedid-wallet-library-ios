@@ -37,7 +37,7 @@ class KeychainHolderIdentifierBuilder: HolderIdentifierBuilder
     ///   - id: The Id of the identifier (e.g. "did:jwk:123"). If not present, constructed in builder.
     ///   - keyId: An optional UUID representing a unique identifier for the key.
     ///   - keyReference: A string reference for identifying the key.
-    ///   - algorithm: The algorithm used for cryptographic operations (e.g., "ES256").
+    ///   - algorithm: The algorithm used for cryptographic operations (e.g., "ES384").
     /// - Throws: An error if the building process fails.
     /// - Returns: A `HolderIdentifier` constructed with the specified parameters.
     func buildHolderIdentifier(didMethod: String,
@@ -55,7 +55,7 @@ class KeychainHolderIdentifierBuilder: HolderIdentifierBuilder
                                   code: "unsupported_did_method")
         }
         
-        let key = try retrieveOrGenerateNewKey(keyId: keyId)
+        let key = try retrieveOrGenerateNewKey(keyId: keyId, algorithm: algorithm)
         logger.logVerbose(message: "Got private key")
         
         let publicKey = try cryptoOperations.getPublicKey(fromSecret: key, algorithm: algorithm)
@@ -89,17 +89,17 @@ class KeychainHolderIdentifierBuilder: HolderIdentifierBuilder
         return try didBuilder.build(from: publicKey, method: didMethod)
     }
     
-    private func retrieveOrGenerateNewKey(keyId: UUID?) throws -> VCCryptoSecret
+    private func retrieveOrGenerateNewKey(keyId: UUID?, algorithm: String) throws -> VCCryptoSecret
     {
         if let keyId = keyId
         {
             logger.logVerbose(message: "Retrieving private key")
-            return keyManagementOperations.retrieveKeyFromStorage(withId: keyId)
+            return try keyManagementOperations.retrieveKeyFromStorage(withId: keyId, algorithm: algorithm)
         }
         else
         {
             logger.logVerbose(message: "Generating new private key")
-            return try keyManagementOperations.generateKey()
+            return try keyManagementOperations.generateKey(algorithm: algorithm)
         }
     }
 }

@@ -9,7 +9,7 @@ import XCTest
 class KeychainHolderIdentifierBuilderTests: XCTestCase
 {
     private let keyReference = "mockKeyReference"
-    private let algorithm = "mockAlgorithm"
+    private let algorithm = "ES256"
     private let didJwk = "did:jwk"
     
     func testBuildHolderIdentifier_WhenInvalidDIDMethod_ThrowError() throws
