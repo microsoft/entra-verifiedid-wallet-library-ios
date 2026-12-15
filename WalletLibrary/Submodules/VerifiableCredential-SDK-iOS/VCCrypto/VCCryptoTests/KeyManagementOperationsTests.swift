@@ -4,6 +4,7 @@
 *--------------------------------------------------------------------------------------------*/
 
 import Foundation
+import CryptoKit
 
 import XCTest
 @testable import WalletLibrary
@@ -54,6 +55,41 @@ class KeyManagementOperationsTests: XCTestCase {
         let keyResult = try operations.generateKey()
         XCTAssertEqual(keyResult.accessGroup, mockVCConfig.accessGroupIdentifier)
         XCTAssertTrue(SecretStoreMock.wasSaveSecretCalled)
+    }
+
+    func testP384Key_GeneratesReloadsAndDeletesWithCorrectStorageType() throws {
+        let store = SecretStoreMock(testInputCallback: createTestInputCallback(expectedInputTypeCode: "r48B"))
+        let operations = KeyManagementOperations(secretStore: store, sdkConfiguration: mockVCConfig)
+        let cryptoOperations = CryptoOperations()
+        let message = Data("persisted P-384 key".utf8)
+
+        for algorithm in ["ES384", "P-384"] {
+            let key = try operations.generateKey(algorithm: algorithm)
+            XCTAssertEqual(key.accessGroup, mockVCConfig.accessGroupIdentifier)
+            let rawKey = try operations.getKey(withId: key.id, algorithm: algorithm)
+            XCTAssertEqual(rawKey.count, 48)
+            let expectedKey = try P384.Signing.PrivateKey(rawRepresentation: rawKey)
+            let publicKey = try cryptoOperations.getPublicKey(fromSecret: key, algorithm: algorithm)
+            XCTAssertEqual(publicKey.uncompressedValue, expectedKey.publicKey.rawRepresentation)
+
+            let reloadedOperations = KeyManagementOperations(secretStore: store, sdkConfiguration: mockVCConfig)
+            let reloaded = try reloadedOperations.retrieveKeyFromStorage(withId: key.id, algorithm: algorithm)
+            XCTAssertEqual(reloaded.id, key.id)
+            try reloaded.isValidKey()
+            let signature = try cryptoOperations.sign(message: message, usingSecret: reloaded, algorithm: algorithm)
+            XCTAssertTrue(try cryptoOperations.verify(signature: signature, forMessage: message, usingPublicKey: publicKey))
+
+            try reloadedOperations.deleteKey(withId: key.id, algorithm: algorithm)
+            XCTAssertThrowsError(try reloaded.isValidKey())
+        }
+    }
+
+    func testGenerateKey_WithUnsupportedAlgorithm_ThrowsWithoutStoringKey() {
+        let operations = KeyManagementOperations(secretStore: mockSecretStore, sdkConfiguration: mockVCConfig)
+        XCTAssertThrowsError(try operations.generateKey(algorithm: "unsupported")) { error in
+            XCTAssertEqual(error as? CryptoOperationsError, .signingAlgorithmNotSupported("unsupported"))
+        }
+        XCTAssertTrue(mockSecretStore.memoryStore.isEmpty)
     }
     
     func testDeleteKeyFromStorage() throws {

@@ -8,6 +8,23 @@ import XCTest
 
 class DIDBuilderTests: XCTestCase
 {
+    func testCreateDID_WithP384Key_ReturnsDIDJWK() throws
+    {
+        let x = Data(repeating: 1, count: 48)
+        let y = Data(repeating: 2, count: 48)
+        let publicKey = try XCTUnwrap(ES384PublicKey(x: x, y: y))
+        let did = try DIDBuilder().build(from: publicKey, method: "did:jwk")
+        XCTAssertTrue(did.hasPrefix("did:jwk:"))
+
+        let data = try XCTUnwrap(Data(base64URLEncoded: String(did.dropFirst(8))))
+        let jwk = try JSONDecoder().decode(JWK.self, from: data)
+        XCTAssertEqual(jwk.curve, "P-384")
+        XCTAssertEqual(jwk.keyType, "EC")
+        XCTAssertEqual(jwk.x, x)
+        XCTAssertEqual(jwk.y, y)
+        XCTAssertNil(jwk.d)
+    }
+
     func testCreateDID_WithInvalidPublicKeyType_ThrowsError() throws
     {
         // Arrange
